@@ -21,19 +21,38 @@
 
 namespace openarm::damiao_motor {
 
+/**
+ * @brief DMCANDevice コンストラクタ
+ * @param motor このデバイスが操作する Motor オブジェクトへの参照
+ * @param recv_can_mask 受信マスク
+ * @param use_fd CAN FD を使用する場合は true
+ */
 DMCANDevice::DMCANDevice(Motor& motor, canid_t recv_can_mask, bool use_fd)
     : canbus::CANDevice(motor.get_send_can_id(), motor.get_recv_can_id(), recv_can_mask, use_fd),
       motor_(motor),
       callback_mode_(CallbackMode::STATE),
       use_fd_(use_fd) {}
 
+/**
+ * @brief 標準 CAN フレームからデータバイト列を抽出する
+ */
 std::vector<uint8_t> DMCANDevice::get_data_from_frame(const can_frame& frame) {
     return std::vector<uint8_t>(frame.data, frame.data + frame.can_dlc);
 }
 
+/**
+ * @brief CAN FD フレームからデータバイト列を抽出する
+ */
 std::vector<uint8_t> DMCANDevice::get_data_from_frame(const canfd_frame& frame) {
     return std::vector<uint8_t>(frame.data, frame.data + frame.len);
 }
+
+/**
+ * @brief 標準 CAN フレーム受信時のコールバック処理
+ * @param frame 受信したフレーム
+ *
+ * フレームの内容をデコードし、Motor の状態更新やパラメータ格納を行う。
+ */
 void DMCANDevice::callback(const can_frame& frame) {
     if (use_fd_) {
         std::cerr << "WARNING: WRONG CALLBACK FUNCTION" << std::endl;
@@ -67,6 +86,10 @@ void DMCANDevice::callback(const can_frame& frame) {
     }
 }
 
+/**
+ * @brief CAN FD フレーム受信時のコールバック処理
+ * @param frame 受信した CAN FD フレーム
+ */
 void DMCANDevice::callback(const canfd_frame& frame) {
     if (not use_fd_) {
         std::cerr << "WARNING: CANFD MODE NOT ENABLED" << std::endl;
@@ -95,6 +118,12 @@ void DMCANDevice::callback(const canfd_frame& frame) {
     }
 }
 
+/**
+ * @brief 標準 CAN フレームを作成するユーティリティ
+ * @param send_can_id 送信用 CAN ID
+ * @param data 送信データバイト列
+ * @return 組立てた can_frame
+ */
 can_frame DMCANDevice::create_can_frame(canid_t send_can_id, std::vector<uint8_t> data) {
     can_frame frame;
     std::memset(&frame, 0, sizeof(frame));
@@ -104,6 +133,12 @@ can_frame DMCANDevice::create_can_frame(canid_t send_can_id, std::vector<uint8_t
     return frame;
 }
 
+/**
+ * @brief CAN FD フレームを作成するユーティリティ
+ * @param send_can_id 送信用 CAN ID
+ * @param data 送信データバイト列
+ * @return 組立てた canfd_frame
+ */
 canfd_frame DMCANDevice::create_canfd_frame(canid_t send_can_id, std::vector<uint8_t> data) {
     canfd_frame frame;
     frame.can_id = send_can_id;

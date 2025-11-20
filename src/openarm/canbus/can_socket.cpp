@@ -26,6 +26,13 @@
 
 namespace openarm::canbus {
 
+/**
+ * @brief コンストラクタ
+ * @param interface バインドする CAN インターフェース名
+ * @param enable_fd CAN FD を有効にする場合は true
+ *
+ * ソケットを初期化し、初期化に失敗した場合は例外を投げる。
+ */
 CANSocket::CANSocket(const std::string& interface, bool enable_fd)
     : socket_fd_(-1), interface_(interface), fd_enabled_(enable_fd) {
     if (!initialize_socket(interface)) {
@@ -33,8 +40,20 @@ CANSocket::CANSocket(const std::string& interface, bool enable_fd)
     }
 }
 
+/**
+ * @brief デストラクタ
+ *
+ * ソケットを閉じてリソースを解放する。
+ */
 CANSocket::~CANSocket() { cleanup(); }
 
+/**
+ * @brief ソケットを初期化してインターフェースへバインドする
+ * @param interface バインドするインターフェース名
+ * @return 成功したら true、失敗したら false
+ *
+ * 必要に応じて CAN FD を有効化し、受信タイムアウトを設定する。
+ */
 bool CANSocket::initialize_socket(const std::string& interface) {
     // Create socket
     socket_fd_ = socket(PF_CAN, SOCK_RAW, CAN_RAW);
@@ -82,6 +101,9 @@ bool CANSocket::initialize_socket(const std::string& interface) {
     return true;
 }
 
+/**
+ * @brief ソケットを閉じ、内部状態を初期化する
+ */
 void CANSocket::cleanup() {
     if (socket_fd_ >= 0) {
         close(socket_fd_);
@@ -89,36 +111,73 @@ void CANSocket::cleanup() {
     }
 }
 
+/**
+ * @brief 生データフレームを読み取る
+ * @param buffer 読み込み先バッファ
+ * @param buffer_size バッファサイズ
+ * @return 読み取ったバイト数、エラー時は -1
+ */
 ssize_t CANSocket::read_raw_frame(void* buffer, size_t buffer_size) {
     if (!is_initialized()) return -1;
     return read(socket_fd_, buffer, buffer_size);
 }
 
+/**
+ * @brief 生データフレームを書き込む
+ * @param buffer 送信元バッファ
+ * @param frame_size 送信するバイト数
+ * @return 書き込んだバイト数、エラー時は -1
+ */
 ssize_t CANSocket::write_raw_frame(const void* buffer, size_t frame_size) {
     if (!is_initialized()) return -1;
     return write(socket_fd_, buffer, frame_size);
 }
 
+/**
+ * @brief 標準 CAN フレームを送信する
+ * @param frame 送信する CAN フレーム
+ * @return 送信成功なら true
+ */
 bool CANSocket::write_can_frame(const can_frame& frame) {
     return write(socket_fd_, &frame, sizeof(frame)) == sizeof(frame);
 }
 
+/**
+ * @brief CAN FD フレームを送信する
+ * @param frame 送信する CAN FD フレーム
+ * @return 送信成功なら true
+ */
 bool CANSocket::write_canfd_frame(const canfd_frame& frame) {
     return write(socket_fd_, &frame, sizeof(frame)) == sizeof(frame);
 }
 
+/**
+ * @brief 標準 CAN フレームを受信する
+ * @param frame 受信したフレームの格納先
+ * @return 受信成功なら true
+ */
 bool CANSocket::read_can_frame(can_frame& frame) {
     if (!is_initialized()) return false;
     ssize_t bytes_read = read(socket_fd_, &frame, sizeof(frame));
     return bytes_read == sizeof(frame);
 }
 
+/**
+ * @brief CAN FD フレームを受信する
+ * @param frame 受信した CAN FD フレームの格納先
+ * @return 受信成功なら true
+ */
 bool CANSocket::read_canfd_frame(canfd_frame& frame) {
     if (!is_initialized()) return false;
     ssize_t bytes_read = read(socket_fd_, &frame, sizeof(frame));
     return bytes_read == sizeof(frame);
 }
 
+/**
+ * @brief データ受信の有無をタイムアウト付きでチェックする
+ * @param timeout_us タイムアウト（マイクロ秒）
+ * @return 受信データが存在すれば true
+ */
 bool CANSocket::is_data_available(int timeout_us) {
     if (!is_initialized()) return false;
 

@@ -19,32 +19,54 @@
 
 namespace openarm::damiao_motor {
 
-// Constructor
+/**
+ * @brief Motor コンストラクタ
+ * @param motor_type モータの種類
+ * @param send_can_id 送信に使う CAN ID
+ * @param recv_can_id 受信に使う CAN ID
+ */
 Motor::Motor(MotorType motor_type, uint32_t send_can_id, uint32_t recv_can_id)
-    : send_can_id_(send_can_id),
-      recv_can_id_(recv_can_id),
-      motor_type_(motor_type),
-      enabled_(false),
-      state_q_(0.0),
-      state_dq_(0.0),
-      state_tau_(0.0),
-      state_tmos_(0),
-      state_trotor_(0) {}
+        : send_can_id_(send_can_id),
+            recv_can_id_(recv_can_id),
+            motor_type_(motor_type),
+            enabled_(false),
+            state_q_(0.0),
+            state_dq_(0.0),
+            state_tau_(0.0),
+            state_tmos_(0),
+            state_trotor_(0) {}
 
-// Enable methods
+/**
+ * @brief モータの有効/無効を設定する
+ * @param enable true で有効化、false で無効化
+ */
 void Motor::set_enabled(bool enable) { this->enabled_ = enable; }
 
-// Parameter methods
-// TODO: storing temp params in motor object might not be a good idea
-// also -1 is not a good default value, consider using a different value
+/**
+ * @brief 一時的に保存されたパラメータを取得する
+ * @param RID 取得するパラメータの RID
+ * @return 登録済みなら値、未登録なら -1 を返す（将来的には改善の余地あり）
+ */
 double Motor::get_param(int RID) const {
     auto it = temp_param_dict_.find(RID);
     return (it != temp_param_dict_.end()) ? it->second : -1;
 }
 
+/**
+ * @brief 一時パラメータを設定する
+ * @param RID パラメータ識別子
+ * @param val 設定する値
+ */
 void Motor::set_temp_param(int RID, int val) { temp_param_dict_[RID] = val; }
 
-// State update methods
+/**
+ * @brief モータの状態を更新する
+ * @param q 位置
+ * @param dq 速度
+ * @param tau トルク
+ * @param tmos MOS 温度などの状態値
+ * @param trotor ロータ温度などの状態値
+ */
 void Motor::update_state(double q, double dq, double tau, int tmos, int trotor) {
     state_q_ = q;
     state_dq_ = dq;
@@ -53,11 +75,22 @@ void Motor::update_state(double q, double dq, double tau, int tmos, int trotor) 
     state_trotor_ = trotor;
 }
 
+/**
+ * @brief tmos の状態値を設定する
+ */
 void Motor::set_state_tmos(int tmos) { state_tmos_ = tmos; }
 
+/**
+ * @brief trotor の状態値を設定する
+ */
 void Motor::set_state_trotor(int trotor) { state_trotor_ = trotor; }
 
-// Static methods
+/**
+ * @brief 指定したモータ種別に対応する制限パラメータを取得する（静的）
+ * @param motor_type 取得対象のモータ種別
+ * @return LimitParam 構造体
+ * @throws std::invalid_argument 無効なモータ種別が渡された場合
+ */
 LimitParam Motor::get_limit_param(MotorType motor_type) {
     size_t index = static_cast<size_t>(motor_type);
     if (index >= MOTOR_LIMIT_PARAMS.size()) {

@@ -22,6 +22,9 @@
 namespace openarm::damiao_motor {
 
 // Command creation methods (return data array, can_id handled externally)
+/**
+ * @name CanPacketEncoder - コマンド生成
+ * @{ */
 CANPacket CanPacketEncoder::create_enable_command(const Motor& motor) {
     return {motor.get_send_can_id(), pack_command_data(0xFC)};
 }
@@ -55,8 +58,12 @@ CANPacket CanPacketEncoder::create_refresh_command(const Motor& motor) {
                                  0x00};
     return {0x7FF, data};
 }
+/* @} */
 
 // Data interpretation methods (use recv_can_id for received data)
+/**
+ * @name CanPacketDecoder - 受信データ解析
+ * @{ */
 StateResult CanPacketDecoder::parse_motor_state_data(const Motor& motor,
                                                      const std::vector<uint8_t>& data) {
     if (data.size() < 8) {
@@ -100,7 +107,12 @@ ParamResult CanPacketDecoder::parse_motor_param_data(const std::vector<uint8_t>&
     }
 }
 
+/* @} */
+
 // Data packing utility methods
+/**
+ * @brief MIT 制御データをバイト配列にパックする
+ */
 std::vector<uint8_t> CanPacketEncoder::pack_mit_control_data(MotorType motor_type,
                                                              const MITParam& mit_param) {
     uint16_t kp_uint = double_to_uint(mit_param.kp, 0, 500, 12);
@@ -123,6 +135,9 @@ std::vector<uint8_t> CanPacketEncoder::pack_mit_control_data(MotorType motor_typ
             static_cast<uint8_t>(tau_uint & 0xFF)};
 }
 
+/**
+ * @brief パラメータ問い合わせデータをパックする
+ */
 std::vector<uint8_t> CanPacketEncoder::pack_query_param_data(uint32_t send_can_id, int RID) {
     return {static_cast<uint8_t>(send_can_id & 0xFF),
             static_cast<uint8_t>((send_can_id >> 8) & 0xFF),
@@ -134,15 +149,23 @@ std::vector<uint8_t> CanPacketEncoder::pack_query_param_data(uint32_t send_can_i
             0x00};
 }
 
+/**
+ * @brief 単純なコマンドデータをパックする（8 バイト）
+ */
 std::vector<uint8_t> CanPacketEncoder::pack_command_data(uint8_t cmd) {
     return {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, cmd};
 }
 
-// Utility function implementations
+/**
+ * @brief 値を[min,max]の範囲にクランプする
+ */
 double CanPacketEncoder::limit_min_max(double x, double min, double max) {
     return std::max(min, std::min(x, max));
 }
 
+/**
+ * @brief 浮動小数を指定ビット幅の符号なし整数に変換する
+ */
 uint16_t CanPacketEncoder::double_to_uint(double x, double x_min, double x_max, int bits) {
     x = limit_min_max(x, x_min, x_max);
     double span = x_max - x_min;
@@ -150,18 +173,27 @@ uint16_t CanPacketEncoder::double_to_uint(double x, double x_min, double x_max, 
     return static_cast<uint16_t>(data_norm * ((1 << bits) - 1));
 }
 
+/**
+ * @brief 符号なし整数を実数に変換する（復元）
+ */
 double CanPacketDecoder::uint_to_double(uint16_t x, double min, double max, int bits) {
     double span = max - min;
     double data_norm = static_cast<double>(x) / ((1 << bits) - 1);
     return data_norm * span + min;
 }
 
+/**
+ * @brief 4 バイト配列を float に変換する
+ */
 float CanPacketDecoder::uint8s_to_float(const std::array<uint8_t, 4>& bytes) {
     float value;
     std::memcpy(&value, bytes.data(), sizeof(float));
     return value;
 }
 
+/**
+ * @brief 4 バイトを uint32_t に結合する
+ */
 uint32_t CanPacketDecoder::uint8s_to_uint32(uint8_t byte1, uint8_t byte2, uint8_t byte3,
                                             uint8_t byte4) {
     uint32_t value;
@@ -170,6 +202,9 @@ uint32_t CanPacketDecoder::uint8s_to_uint32(uint8_t byte1, uint8_t byte2, uint8_
     return value;
 }
 
+/**
+ * @brief RID が浮動小数か整数表現かの範囲判定を行う
+ */
 bool CanPacketDecoder::is_in_ranges(int number) {
     return (7 <= number && number <= 10) || (13 <= number && number <= 16) ||
            (35 <= number && number <= 36);
